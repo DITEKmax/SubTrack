@@ -12,10 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.ditekmax.subtrack.ui.theme.SubTrackTheme
+import android.util.Log
 
 class StartActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.d("SubTrackLifecycle", "StartActivity: onCreate")
         enableEdgeToEdge()
         setContent {
             SubTrackTheme {
@@ -27,6 +29,36 @@ class StartActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Log.d("SubTrackLifecycle", "StartActivity: onStart")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Log.d("SubTrackLifecycle", "StartActivity: onResume")
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Log.d("SubTrackLifecycle", "StartActivity: onPause")
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Log.d("SubTrackLifecycle", "StartActivity: onStop")
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        Log.d("SubTrackLifecycle", "StartActivity: onRestart")
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        Log.d("SubTrackLifecycle", "StartActivity: onDestroy")
     }
 }
 
