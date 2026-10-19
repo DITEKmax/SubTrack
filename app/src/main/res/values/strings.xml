@@ -1,3 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SubTrack</string>
+
+    <string name="login">Вход</string>
+    <string name="registration">Регистрация</string>
+    <string name="name">Имя</string>
+    <string name="email">Email</string>
+    <string name="password">Пароль</string>
+    <string name="sign_in">Войти</string>
+    <string name="create_account">Создать аккаунт</string>
+    <string name="email_hint">name@example.com</string>
+    <string name="password_hint">От 8 символов</string>
+    <string name="logo_description">Логотип SubTrack</string>
+    <string name="welcome_back">С возвращением, %1$s!</string>
+    <string name="show_password">Показать пароль</string>
+    <string name="hide_password">Скрыть пароль</string>
+
+    <string name="required_name">Укажите имя</string>
+    <string name="required_email">Укажите email</string>
+    <string name="invalid_email">Проверьте email</string>
+    <string name="required_password">Введите пароль</string>
+    <string name="short_password">Минимум 8 символов</string>
+    <string name="invalid_credentials">Неверный email или пароль</string>
+    <string name="account_missing">Сначала создайте аккаунт</string>
+    <string name="account_error">Не удалось проверить данные. Попробуйте ещё раз.</string>
+    <string name="account_save_failed">Не удалось сохранить аккаунт. Попробуйте ещё раз.</string>
+
+    <string name="my_subscriptions">Мои подписки</string>
+    <string name="empty_subscriptions">Подписок пока нет</string>
+    <string name="open_settings">Открыть настройки</string>
+    <string name="settings">Настройки</string>
+    <string name="back_to_subscriptions">Вернуться к подпискам</string>
+    <string name="user_default">Пользователь</string>
+
+    <string name="appearance">Оформление</string>
+    <string name="theme">Тема</string>
+    <string name="accent">Акцент</string>
+    <string name="text_size">Размер текста</string>
+    <string name="language">Язык</string>
+    <string name="theme_system">Как на устройстве</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="accent_default">По умолчанию</string>
+    <string name="accent_graphite">Графит</string>
+    <string name="accent_gray">Серый</string>
+    <string name="text_100" formatted="false">100%</string>
+    <string name="text_115" formatted="false">115%</string>
+    <string name="text_130" formatted="false">130%</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="cancel">Отмена</string>
+
+    <string name="backup">Резервная копия</string>
+    <string name="backup_create">Создать копию</string>
+    <string name="backup_restore">Восстановить копию</string>
+    <string name="backup_delete">Удалить копию</string>
+
+    <string name="period_month">Каждый месяц</string>
+    <string name="period_year">Каждый год</string>
+    <string name="period_30days">Каждые 30 дней</string>
+
+    <string name="sub_music">Музыка</string>
+    <string name="sub_work_notes">Рабочие заметки</string>
+    <string name="sub_cloud">Облако</string>
+    <string name="sub_tasks">Задачи</string>
+    <string name="sub_video">Кино</string>
+    <string name="sub_sport">Спорт</string>
+    <string name="sub_study">Учебная платформа</string>
+    <string name="sub_vpn">VPN</string>
+    <string name="sub_storage">Хранилище</string>
+    <string name="sub_hosting">Хостинг</string>
+    <string name="sub_mobile">Мобильная связь</string>
+    <string name="sub_editor">Редактор</string>
 </resources>

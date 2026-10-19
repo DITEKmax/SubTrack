@@ -1,108 +1,127 @@
 package com.ditekmax.subtrack
 
+import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.ditekmax.subtrack.ui.theme.SubTrackTheme
-import android.util.Log
-import android.content.res.Configuration
-import androidx.compose.ui.graphics.Color
-import com.ditekmax.subtrack.ui.theme.SubTrackBackground
 
-class StartActivity : ComponentActivity() {
+class StartActivity : LoggedActivity() {
+
+    private var profileVersion by mutableStateOf(0)
+    private var errorRes by mutableStateOf<Int?>(null)
+    private var isOpeningRegistration = false
+
+    private val registrationLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val data = result.data
+
+            val name = data?.getStringExtra(
+                RegistrationActivity.EXTRA_NAME,
+            )
+            val email = data?.getStringExtra(
+                RegistrationActivity.EXTRA_EMAIL,
+            )
+            val password = data?.getStringExtra(
+                RegistrationActivity.EXTRA_PASSWORD,
+            )
+
+            if (name != null && email != null && password != null) {
+                AppSession.user = RegisteredUser(
+                    name = name,
+                    email = email,
+                    password = password,
+                )
+
+                profileVersion++
+                errorRes = null
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.d("SubTrackLifecycle", "StartActivity: onCreate")
         enableEdgeToEdge()
+
         setContent {
             SubTrackTheme {
-                SubTrackBackground {
-                    Scaffold(
-                        modifier = Modifier.fillMaxSize(),
-                        containerColor = Color.Transparent
-                    ) { innerPadding ->
-                        Greeting(
-                            name = "Android",
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                    }
+                ScreenFrame { modifier ->
+                    AuthScreen(
+                        mode = AuthMode.LOGIN,
+                        profile = AppSession.user,
+                        profileVersion = profileVersion,
+                        errorRes = errorRes,
+                        onEdit = { errorRes = null },
+                        onSubmit = { _, email, password ->
+                            logIn(email, password)
+                        },
+                        onSecondary = ::openRegistration,
+                        modifier = modifier,
+                    )
                 }
             }
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        Log.d("SubTrackLifecycle", "StartActivity: onStart")
-    }
-
     override fun onResume() {
         super.onResume()
-        Log.d("SubTrackLifecycle", "StartActivity: onResume")
+        isOpeningRegistration = false
     }
 
-    override fun onPause() {
-        super.onPause()
-        Log.d("SubTrackLifecycle", "StartActivity: onPause")
+    private fun openRegistration() {
+        if (isOpeningRegistration || isFinishing) return
+
+        errorRes = null
+        isOpeningRegistration = true
+
+        registrationLauncher.launch(
+            Intent(
+                this,
+                RegistrationActivity::class.java,
+            ),
+        )
     }
 
-    override fun onStop() {
-        super.onStop()
-        Log.d("SubTrackLifecycle", "StartActivity: onStop")
-    }
+    private fun logIn(
+        email: String,
+        password: String,
+    ) {
+        if (isOpeningRegistration || isFinishing) return
 
-    override fun onRestart() {
-        super.onRestart()
-        Log.d("SubTrackLifecycle", "StartActivity: onRestart")
-    }
+        errorRes = null
 
-    override fun onDestroy() {
-        super.onDestroy()
-        Log.d("SubTrackLifecycle", "StartActivity: onDestroy")
-    }
-}
+        val user = AppSession.user
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(
-    name = "Светлая тема",
-    uiMode = Configuration.UI_MODE_NIGHT_NO,
-    widthDp = 360,
-    heightDp = 800
-)
-@Preview(
-    name = "Тёмная тема",
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-    widthDp = 360,
-    heightDp = 800
-)
-@Composable
-fun GreetingPreview() {
-    SubTrackTheme {
-        SubTrackBackground {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.Transparent
-            ) { innerPadding ->
-                Greeting(
-                    name = "Android",
-                    modifier = Modifier.padding(innerPadding)
-                )
-            }
+        if (user == null) {
+            errorRes = R.string.account_missing
+            return
         }
+
+        val emailMatches = user.email.equals(
+            other = email.trim(),
+            ignoreCase = true,
+        )
+
+        if (!emailMatches || user.password != password) {
+            errorRes = R.string.invalid_credentials
+            return
+        }
+
+        val contentIntent = Intent(
+            this,
+            ContentActivity::class.java,
+        ).apply {
+            putExtra(ContentActivity.EXTRA_NAME, user.name)
+            putExtra(ContentActivity.EXTRA_EMAIL, user.email)
+        }
+
+        startActivity(contentIntent)
+        finish()
     }
 }

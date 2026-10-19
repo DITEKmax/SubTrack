@@ -37,3 +37,9 @@ val LightAuraRose = Color(0xFFD599AC).copy(alpha = 0.13f)
 val DarkAuraMint = Color(0xFF418997).copy(alpha = 0.17f)
 val DarkAuraLilac = Color(0xFF654C97).copy(alpha = 0.22f)
 val DarkAuraRose = Color(0xFFA05176).copy(alpha = 0.08f)
+
+val LightField = Color(0xFFFFFFFF)
+val LightOutline = Color(0xFF3A5169).copy(alpha = 0.18f)
+
+val DarkField = Color(0xFF1C293A)
+val DarkOutline = Color(0xFFBDD0E0).copy(alpha = 0.21f)

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SubTrack</string>
+
+    <string name="login">Sign in</string>
+    <string name="registration">Registration</string>
+    <string name="name">Name</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="email_hint">name@example.com</string>
+    <string name="password_hint">At least 8 characters</string>
+    <string name="logo_description">SubTrack logo</string>
+    <string name="welcome_back">Welcome back, %1$s!</string>
+    <string name="show_password">Show password</string>
+    <string name="hide_password">Hide password</string>
+
+    <string name="required_name">Enter your name</string>
+    <string name="required_email">Enter your email</string>
+    <string name="invalid_email">Check your email</string>
+    <string name="required_password">Enter your password</string>
+    <string name="short_password">At least 8 characters</string>
+    <string name="invalid_credentials">Incorrect email or password</string>
+    <string name="account_missing">Create an account first</string>
+    <string name="account_error">Unable to check your details. Please try again.</string>
+    <string name="account_save_failed">Unable to save the account. Please try again.</string>
+
+    <string name="my_subscriptions">My subscriptions</string>
+    <string name="empty_subscriptions">No subscriptions yet</string>
+    <string name="open_settings">Open settings</string>
+    <string name="settings">Settings</string>
+    <string name="back_to_subscriptions">Back to subscriptions</string>
+    <string name="user_default">User</string>
+
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="accent">Accent</string>
+    <string name="text_size">Text size</string>
+    <string name="language">Language</string>
+    <string name="theme_system">Device theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="accent_default">Default</string>
+    <string name="accent_graphite">Graphite</string>
+    <string name="accent_gray">Gray</string>
+    <string name="text_100" formatted="false">100%</string>
+    <string name="text_115" formatted="false">115%</string>
+    <string name="text_130" formatted="false">130%</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="backup">Backup</string>
+    <string name="backup_create">Create backup</string>
+    <string name="backup_restore">Restore backup</string>
+    <string name="backup_delete">Delete backup</string>
+
+    <string name="period_month">Every month</string>
+    <string name="period_year">Every year</string>
+    <string name="period_30days">Every 30 days</string>
+
+    <string name="sub_music">Music</string>
+    <string name="sub_work_notes">Work notes</string>
+    <string name="sub_cloud">Cloud</string>
+    <string name="sub_tasks">Tasks</string>
+    <string name="sub_video">Movies</string>
+    <string name="sub_sport">Sports</string>
+    <string name="sub_study">Learning platform</string>
+    <string name="sub_vpn">VPN</string>
+    <string name="sub_storage">Storage</string>
+    <string name="sub_hosting">Hosting</string>
+    <string name="sub_mobile">Mobile plan</string>
+    <string name="sub_editor">Editor</string>
+</resources>
