@@ -1,9 +1,6 @@
 package com.ditekmax.subtrack
 
 import android.content.res.Configuration
-import android.os.Bundle
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,60 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ditekmax.subtrack.ui.theme.SubTrackTheme
 
-class SettingsActivity : LoggedActivity() {
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-
-        val userName = intent.getStringExtra(EXTRA_NAME).orEmpty()
-        val userEmail = intent.getStringExtra(EXTRA_EMAIL).orEmpty()
-
-        setContent {
-            SubTrackTheme {
-                ScreenFrame { modifier ->
-                    SettingsScreen(
-                        userName = userName.ifBlank {
-                            stringResource(R.string.user_default)
-                        },
-                        userEmail = userEmail,
-                        settings = LocalAppearanceSettings.current,
-                        onBackClick = { finish() },
-                        onThemeSelected = {
-                            AppSession.appearance = AppSession.appearance.copy(
-                                themeMode = it,
-                            )
-                        },
-                        onAccentSelected = {
-                            AppSession.appearance = AppSession.appearance.copy(
-                                accentMode = it,
-                            )
-                        },
-                        onTextScaleSelected = {
-                            AppSession.appearance = AppSession.appearance.copy(
-                                textScale = it,
-                            )
-                        },
-                        onLanguageSelected = {
-                            AppSession.appearance = AppSession.appearance.copy(
-                                language = it,
-                            )
-                        },
-                        modifier = modifier,
-                    )
-                }
-            }
-        }
-    }
-
-    companion object {
-        const val EXTRA_NAME =
-            "com.ditekmax.subtrack.extra.SETTINGS_USER_NAME"
-        const val EXTRA_EMAIL =
-            "com.ditekmax.subtrack.extra.SETTINGS_USER_EMAIL"
-    }
-}
-
 private enum class OpenSetting {
     THEME,
     ACCENT,
@@ -86,7 +29,7 @@ private enum class OpenSetting {
 }
 
 @Composable
-private fun SettingsScreen(
+fun SettingsFragment(
     userName: String,
     userEmail: String,
     settings: AppearanceSettings,
@@ -427,7 +370,7 @@ private fun <T : Enum<T>> ChoiceDialog(
 private fun SettingsPreview() {
     SubTrackTheme {
         ScreenFrame { modifier ->
-            SettingsScreen(
+            SettingsFragment(
                 userName = "Максим",
                 userEmail = "maxim@example.com",
                 settings = LocalAppearanceSettings.current,

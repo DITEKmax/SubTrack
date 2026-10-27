@@ -1,10 +1,6 @@
 package com.ditekmax.subtrack
 
-import android.content.Intent
 import android.content.res.Configuration
-import android.os.Bundle
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,61 +104,6 @@ private val demoSubscriptions = listOf(
         LocalDate.of(2026, 11, 1), R.drawable.img_service_work,
     ),
 )
-
-class ContentActivity : LoggedActivity() {
-
-    private var settingsOpening = false
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-
-        val userName = intent.getStringExtra(EXTRA_NAME).orEmpty()
-        val userEmail = intent.getStringExtra(EXTRA_EMAIL).orEmpty()
-
-        setContent {
-            SubTrackTheme {
-                ScreenFrame { modifier ->
-                    ContentScreen(
-                        subscriptions = demoSubscriptions,
-                        onSettingsClick = {
-                            if (!settingsOpening) {
-                                settingsOpening = true
-
-                                val settingsIntent = Intent(
-                                    this@ContentActivity,
-                                    SettingsActivity::class.java,
-                                )
-                                settingsIntent.putExtra(
-                                    SettingsActivity.EXTRA_NAME,
-                                    userName,
-                                )
-                                settingsIntent.putExtra(
-                                    SettingsActivity.EXTRA_EMAIL,
-                                    userEmail,
-                                )
-                                startActivity(settingsIntent)
-                            }
-                        },
-                        modifier = modifier,
-                    )
-                }
-            }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        settingsOpening = false
-    }
-
-    companion object {
-        const val EXTRA_NAME =
-            "com.ditekmax.subtrack.extra.USER_NAME"
-        const val EXTRA_EMAIL =
-            "com.ditekmax.subtrack.extra.USER_EMAIL"
-    }
-}
 
 @Composable
 private fun ContentScreen(
@@ -384,6 +325,18 @@ private fun SubscriptionCard(
     }
 }
 
+@Composable
+fun ContentFragment(
+    onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ContentScreen(
+        subscriptions = demoSubscriptions,
+        onSettingsClick = onSettingsClick,
+        modifier = modifier,
+    )
+}
+
 @Preview(
     name = "Подписки — светлая тема",
     uiMode = Configuration.UI_MODE_NIGHT_NO,
@@ -406,8 +359,7 @@ private fun SubscriptionCard(
 private fun ContentPreview() {
     SubTrackTheme {
         ScreenFrame { modifier ->
-            ContentScreen(
-                subscriptions = demoSubscriptions,
+            ContentFragment(
                 onSettingsClick = {},
                 modifier = modifier,
             )
