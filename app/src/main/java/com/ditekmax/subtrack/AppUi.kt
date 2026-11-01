@@ -56,7 +56,7 @@ enum class AuthMode {
 @Composable
 fun AuthScreen(
     mode: AuthMode,
-    profile: RegisteredUser?,
+    profile: UserProfile?,
     profileVersion: Int,
     errorRes: Int?,
     onEdit: () -> Unit,
@@ -66,13 +66,21 @@ fun AuthScreen(
 ) {
     val registration = mode == AuthMode.REGISTER
 
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable {
+        mutableStateOf("")
+    }
     var email by rememberSaveable {
         mutableStateOf(profile?.email.orEmpty())
     }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
-    var showValidation by rememberSaveable { mutableStateOf(false) }
+    var password by remember {
+        mutableStateOf("")
+    }
+    var passwordVisible by remember {
+        mutableStateOf(false)
+    }
+    var showValidation by rememberSaveable {
+        mutableStateOf(false)
+    }
 
     val focusManager = LocalFocusManager.current
 
@@ -95,6 +103,7 @@ fun AuthScreen(
         email.trim().isEmpty() -> R.string.required_email
         !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() ->
             R.string.invalid_email
+
         else -> null
     }
 
@@ -113,6 +122,7 @@ fun AuthScreen(
             passwordError == null
         ) {
             focusManager.clearFocus()
+
             onSubmit(
                 name.trim(),
                 email.trim(),
@@ -186,7 +196,11 @@ fun AuthScreen(
                             onEdit()
                         },
                         labelRes = R.string.name,
-                        errorRes = if (showValidation) nameError else null,
+                        errorRes = if (showValidation) {
+                            nameError
+                        } else {
+                            null
+                        },
                         keyboardType = KeyboardType.Text,
                     )
                 }
@@ -199,7 +213,11 @@ fun AuthScreen(
                     },
                     labelRes = R.string.email,
                     hintRes = R.string.email_hint,
-                    errorRes = if (showValidation) emailError else null,
+                    errorRes = if (showValidation) {
+                        emailError
+                    } else {
+                        null
+                    },
                     keyboardType = KeyboardType.Email,
                 )
 
@@ -215,7 +233,11 @@ fun AuthScreen(
                     } else {
                         null
                     },
-                    errorRes = if (showValidation) passwordError else null,
+                    errorRes = if (showValidation) {
+                        passwordError
+                    } else {
+                        null
+                    },
                     keyboardType = KeyboardType.Password,
                     visualTransformation = if (passwordVisible) {
                         VisualTransformation.None

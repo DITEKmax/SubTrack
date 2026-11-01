@@ -12,14 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.ditekmax.subtrack.ui.theme.SubTrackTheme
-import kotlinx.serialization.Serializable
 
 class MainActivity : LoggedActivity() {
 
@@ -35,21 +32,11 @@ class MainActivity : LoggedActivity() {
     }
 }
 
-@Serializable
-enum class AppScreen(
-    val logName: String,
-) : NavKey {
-    START("StartFragment"),
-    REGISTRATION("RegistrationFragment"),
-    CONTENT("ContentFragment"),
-    SETTINGS("SettingsFragment"),
-}
-
 @Composable
 private fun MainAppRoot(
     onExit: () -> Unit,
 ) {
-    val backStack = rememberNavBackStack(AppScreen.START)
+    val backStack = rememberNavBackStack(AppRoutes.Start())
 
     var profileVersion by remember {
         mutableStateOf(0)
@@ -58,16 +45,25 @@ private fun MainAppRoot(
         mutableStateOf<Int?>(null)
     }
 
+    val hasProfileOrProtectedRoute = backStack.any { route ->
+        when (route) {
+            is AppRoutes.Start -> route.profile != null
+            is AppRoutes.Content, is AppRoutes.Settings -> true
+            else -> false
+        }
+    }
+
     val needsResetToStart = backStack.isEmpty() ||
             (
                     AppSession.user == null &&
-                            backStack.any {
-                                it == AppScreen.CONTENT || it == AppScreen.SETTINGS
-                            }
+                            hasProfileOrProtectedRoute
                     )
 
-    fun isCurrent(screen: AppScreen): Boolean {
-        return !needsResetToStart && backStack.lastOrNull() == screen
+    fun isCurrent(
+        route: AppRoutes,
+    ): Boolean {
+        return !needsResetToStart &&
+                backStack.lastOrNull() == route
     }
 
     fun goBack() {
@@ -76,49 +72,74 @@ private fun MainAppRoot(
         }
     }
 
-    fun openRegistration() {
-        if (!isCurrent(AppScreen.START)) return
+    fun openRegistration(
+        startRoute: AppRoutes.Start,
+    ) {
+        if (!isCurrent(startRoute)) return
 
         errorRes = null
-        backStack.add(AppScreen.REGISTRATION)
+        backStack.add(AppRoutes.Registration)
     }
 
     fun register(
+        registrationRoute: AppRoutes.Registration,
         name: String,
         email: String,
         password: String,
     ) {
-        val previousScreenIndex = backStack.lastIndex - 1
-        val returnsToStart = backStack.size > 1 &&
-                backStack[previousScreenIndex] == AppScreen.START
+        val registrationIndex = backStack.lastIndex
+        val startIndex = registrationIndex - 1
 
-        if (!isCurrent(AppScreen.REGISTRATION) || !returnsToStart) return
+        if (
+            !isCurrent(registrationRoute) ||
+            startIndex < 0 ||
+            backStack[startIndex] !is AppRoutes.Start
+        ) {
+            return
+        }
+
+        val profile = UserProfile(
+            name = name,
+            email = email,
+        )
 
         AppSession.user = RegisteredUser(
             name = name,
             email = email,
             password = password,
         )
+
+        backStack[startIndex] = AppRoutes.Start(
+            profile = profile,
+        )
         profileVersion++
         errorRes = null
-        goBack()
+
+        backStack.removeAt(registrationIndex)
     }
 
-    fun backFromRegistration() {
-        val previousScreenIndex = backStack.lastIndex - 1
-        val returnsToStart = backStack.size > 1 &&
-                backStack[previousScreenIndex] == AppScreen.START
+    fun backFromRegistration(
+        registrationRoute: AppRoutes.Registration,
+    ) {
+        val startIndex = backStack.lastIndex - 1
 
-        if (!isCurrent(AppScreen.REGISTRATION) || !returnsToStart) return
+        if (
+            !isCurrent(registrationRoute) ||
+            startIndex < 0 ||
+            backStack[startIndex] !is AppRoutes.Start
+        ) {
+            return
+        }
 
         goBack()
     }
 
     fun signIn(
+        startRoute: AppRoutes.Start,
         email: String,
         password: String,
     ) {
-        if (!isCurrent(AppScreen.START)) return
+        if (!isCurrent(startRoute)) return
 
         errorRes = null
         val user = AppSession.user
@@ -138,20 +159,42 @@ private fun MainAppRoot(
             return
         }
 
-        backStack[0] = AppScreen.CONTENT
+        backStack[0] = AppRoutes.Content(
+            profile = UserProfile(
+                name = user.name,
+                email = user.email,
+            ),
+        )
+
         while (backStack.size > 1) {
             goBack()
         }
     }
 
-    fun openSettings() {
-        if (!isCurrent(AppScreen.CONTENT)) return
+    fun openSettings(
+        contentRoute: AppRoutes.Content,
+    ) {
+        if (!isCurrent(contentRoute)) return
 
-        backStack.add(AppScreen.SETTINGS)
+        backStack.add(
+            AppRoutes.Settings(
+                profile = contentRoute.profile,
+            ),
+        )
     }
 
-    fun backFromSettings() {
-        if (!isCurrent(AppScreen.SETTINGS)) return
+    fun backFromSettings(
+        settingsRoute: AppRoutes.Settings,
+    ) {
+        val contentIndex = backStack.lastIndex - 1
+
+        if (
+            !isCurrent(settingsRoute) ||
+            contentIndex < 0 ||
+            backStack[contentIndex] !is AppRoutes.Content
+        ) {
+            return
+        }
 
         goBack()
     }
@@ -165,12 +208,13 @@ private fun MainAppRoot(
     LaunchedEffect(needsResetToStart) {
         if (needsResetToStart) {
             if (backStack.isEmpty()) {
-                backStack.add(AppScreen.START)
+                backStack.add(AppRoutes.Start())
             } else {
                 while (backStack.size > 1) {
                     backStack.removeAt(backStack.lastIndex)
                 }
-                backStack[0] = AppScreen.START
+
+                backStack[0] = AppRoutes.Start()
             }
         }
     }
@@ -182,82 +226,113 @@ private fun MainAppRoot(
 
     ScreenFrame { frameModifier ->
         if (needsResetToStart) {
-            Box(modifier = frameModifier.fillMaxSize())
+            Box(
+                modifier = frameModifier.fillMaxSize(),
+            )
         } else {
             NavDisplay(
                 backStack = backStack,
                 modifier = frameModifier.fillMaxSize(),
                 onBack = ::goBack,
-                entryProvider = { key ->
-                    NavEntry(key) {
-                        if (key is AppScreen) {
-                            ScreenLifecycleLogger(
-                                screenName = key.logName,
-                            )
-                        }
+                entryProvider = entryProvider {
+                    entry<AppRoutes.Start> { route ->
+                        ScreenLifecycleLogger(
+                            screenName = "StartFragment",
+                        )
 
-                        when (key) {
-                            AppScreen.START -> StartFragment(
-                                profile = AppSession.user,
-                                profileVersion = profileVersion,
-                                errorRes = errorRes,
-                                onEdit = {
-                                    if (isCurrent(AppScreen.START)) {
-                                        errorRes = null
-                                    }
-                                },
-                                onSignIn = ::signIn,
-                                onCreateAccount = ::openRegistration,
-                            )
-
-                            AppScreen.REGISTRATION -> RegistrationFragment(
-                                onRegister = ::register,
-                                onBackClick = ::backFromRegistration,
-                            )
-
-                            AppScreen.CONTENT -> ContentFragment(
-                                onSettingsClick = ::openSettings,
-                            )
-
-                            AppScreen.SETTINGS -> {
-                                val user = AppSession.user
-
-                                SettingsFragment(
-                                    userName = user?.name.orEmpty().ifBlank {
-                                        stringResource(R.string.user_default)
-                                    },
-                                    userEmail = user?.email.orEmpty(),
-                                    settings = LocalAppearanceSettings.current,
-                                    onBackClick = ::backFromSettings,
-                                    onThemeSelected = { selectedTheme ->
-                                        AppSession.appearance =
-                                            AppSession.appearance.copy(
-                                                themeMode = selectedTheme,
-                                            )
-                                    },
-                                    onAccentSelected = { selectedAccent ->
-                                        AppSession.appearance =
-                                            AppSession.appearance.copy(
-                                                accentMode = selectedAccent,
-                                            )
-                                    },
-                                    onTextScaleSelected = { selectedTextScale ->
-                                        AppSession.appearance =
-                                            AppSession.appearance.copy(
-                                                textScale = selectedTextScale,
-                                            )
-                                    },
-                                    onLanguageSelected = { selectedLanguage ->
-                                        AppSession.appearance =
-                                            AppSession.appearance.copy(
-                                                language = selectedLanguage,
-                                            )
-                                    },
+                        StartFragment(
+                            profile = route.profile,
+                            profileVersion = profileVersion,
+                            errorRes = errorRes,
+                            onEdit = {
+                                if (isCurrent(route)) {
+                                    errorRes = null
+                                }
+                            },
+                            onSignIn = { email, password ->
+                                signIn(
+                                    startRoute = route,
+                                    email = email,
+                                    password = password,
                                 )
-                            }
+                            },
+                            onCreateAccount = {
+                                openRegistration(route)
+                            },
+                        )
+                    }
 
-                            else -> error("Unsupported app screen: $key")
-                        }
+                    entry<AppRoutes.Registration> { route ->
+                        ScreenLifecycleLogger(
+                            screenName = "RegistrationFragment",
+                        )
+
+                        RegistrationFragment(
+                            onRegister = { name, email, password ->
+                                register(
+                                    registrationRoute = route,
+                                    name = name,
+                                    email = email,
+                                    password = password,
+                                )
+                            },
+                            onBackClick = {
+                                backFromRegistration(route)
+                            },
+                        )
+                    }
+
+                    entry<AppRoutes.Content> { route ->
+                        ScreenLifecycleLogger(
+                            screenName = "ContentFragment",
+                        )
+
+                        ContentFragment(
+                            onSettingsClick = {
+                                openSettings(route)
+                            },
+                        )
+                    }
+
+                    entry<AppRoutes.Settings> { route ->
+                        ScreenLifecycleLogger(
+                            screenName = "SettingsFragment",
+                        )
+
+                        SettingsFragment(
+                            userName = route.profile.name.ifBlank {
+                                stringResource(R.string.user_default)
+                            },
+                            userEmail = route.profile.email,
+                            settings = LocalAppearanceSettings.current,
+                            onBackClick = {
+                                backFromSettings(route)
+                            },
+                            onThemeSelected = { selectedTheme ->
+                                AppSession.appearance =
+                                    AppSession.appearance.copy(
+                                        themeMode = selectedTheme,
+                                    )
+                            },
+                            onAccentSelected = { selectedAccent ->
+                                AppSession.appearance =
+                                    AppSession.appearance.copy(
+                                        accentMode = selectedAccent,
+                                    )
+                            },
+                            onTextScaleSelected = { selectedTextScale ->
+                                AppSession.appearance =
+                                    AppSession.appearance.copy(
+                                        textScale = selectedTextScale,
+                                    )
+                            },
+                            onLanguageSelected = { selectedLanguage ->
+                                AppSession.appearance =
+                                    AppSession.appearance.copy(
+                                        language = selectedLanguage,
+                                    )
+                            },
+                        )
                     }
                 },
             )

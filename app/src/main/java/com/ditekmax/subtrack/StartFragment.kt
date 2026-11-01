@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 
 @Composable
 fun StartFragment(
-    profile: RegisteredUser?,
+    profile: UserProfile?,
     profileVersion: Int,
     errorRes: Int?,
     onEdit: () -> Unit,
