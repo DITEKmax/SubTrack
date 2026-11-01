@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="network_loading">Загрузка…</string>
+    <string name="network_load_more">Загрузить ещё</string>
+    <string name="network_retry">Повторить</string>
+    <string name="network_error">Не удалось подключиться. Проверьте интернет и доступность API.</string>
+    <string name="network_load_error">Не удалось загрузить подписки. Попробуйте ещё раз.</string>
+</resources>

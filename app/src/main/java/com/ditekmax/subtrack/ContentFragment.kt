@@ -8,12 +8,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,83 +38,43 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ditekmax.subtrack.model.BillingPeriod
+import com.ditekmax.subtrack.model.Subscription
+import com.ditekmax.subtrack.network.SubscriptionService
 import com.ditekmax.subtrack.ui.theme.LocalFrostedColors
 import com.ditekmax.subtrack.ui.theme.SubTrackTheme
+import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-private enum class BillingPeriod(
-    val labelRes: Int,
-) {
-    MONTHLY(R.string.period_month),
-    YEARLY(R.string.period_year),
-    EVERY_30_DAYS(R.string.period_30days),
-}
+private val BillingPeriod.labelRes: Int
+    get() = when (this) {
+        BillingPeriod.MONTHLY -> R.string.period_month
+        BillingPeriod.YEARLY -> R.string.period_year
+        BillingPeriod.EVERY_30_DAYS -> R.string.period_30days
+    }
 
-private data class DemoSubscription(
-    val id: Int,
-    val nameRes: Int,
-    val price: String,
-    val period: BillingPeriod,
-    val paymentDate: LocalDate,
-    val iconRes: Int,
-)
-
-private val demoSubscriptions = listOf(
-    DemoSubscription(
-        1, R.string.sub_music, "399 ₽", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 10, 5), R.drawable.img_service_music,
-    ),
-    DemoSubscription(
-        2, R.string.sub_work_notes, "8 $", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 10, 9), R.drawable.img_service_work,
-    ),
-    DemoSubscription(
-        3, R.string.sub_cloud, "249 ₽", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 10, 12), R.drawable.img_service_cloud,
-    ),
-    DemoSubscription(
-        4, R.string.sub_tasks, "5 $", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 10, 15), R.drawable.img_service_work,
-    ),
-    DemoSubscription(
-        5, R.string.sub_video, "399 ₽", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 10, 16), R.drawable.img_service_video,
-    ),
-    DemoSubscription(
-        6, R.string.sub_sport, "1 490 ₽", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 10, 18), R.drawable.img_service_video,
-    ),
-    DemoSubscription(
-        7, R.string.sub_study, "990 ₽", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 10, 20), R.drawable.img_service_study,
-    ),
-    DemoSubscription(
-        8, R.string.sub_vpn, "30 $", BillingPeriod.YEARLY,
-        LocalDate.of(2026, 10, 22), R.drawable.img_service_work,
-    ),
-    DemoSubscription(
-        9, R.string.sub_storage, "2 990 ₽", BillingPeriod.YEARLY,
-        LocalDate.of(2026, 10, 26), R.drawable.img_service_cloud,
-    ),
-    DemoSubscription(
-        10, R.string.sub_hosting, "6 $", BillingPeriod.EVERY_30_DAYS,
-        LocalDate.of(2026, 10, 30), R.drawable.img_service_cloud,
-    ),
-    DemoSubscription(
-        11, R.string.sub_mobile, "600 ₽", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 11, 1), R.drawable.img_service_work,
-    ),
-    DemoSubscription(
-        12, R.string.sub_editor, "12 $", BillingPeriod.MONTHLY,
-        LocalDate.of(2026, 11, 1), R.drawable.img_service_work,
-    ),
-)
+private fun Subscription.iconResource(): Int =
+    when (icon.lowercase(Locale.ROOT)) {
+        "music" -> R.drawable.img_service_music
+        "work" -> R.drawable.img_service_work
+        "cloud" -> R.drawable.img_service_cloud
+        "video" -> R.drawable.img_service_video
+        "study" -> R.drawable.img_service_study
+        else -> R.drawable.img_service_work
+    }
 
 @Composable
 private fun ContentScreen(
-    subscriptions: List<DemoSubscription>,
+    subscriptions: List<Subscription>,
     onSettingsClick: () -> Unit,
+    isLoading: Boolean,
+    errorRes: Int?,
+    hasMore: Boolean,
+    onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -152,7 +118,11 @@ private fun ContentScreen(
             }
         }
 
-        if (subscriptions.isEmpty()) {
+        if (
+            subscriptions.isEmpty() &&
+            !isLoading &&
+            errorRes == null
+        ) {
             item(key = "empty") {
                 Column(
                     modifier = Modifier
@@ -177,15 +147,82 @@ private fun ContentScreen(
                     )
                 }
             }
-        } else {
-            items(
-                items = subscriptions,
-                key = { it.id },
-            ) { subscription ->
-                SubscriptionCard(
-                    subscription = subscription,
-                    formattedDate = subscription.paymentDate.format(formatter),
-                )
+        }
+
+        items(
+            items = subscriptions,
+            key = { it.id },
+        ) { subscription ->
+            val formattedDate = runCatching {
+                LocalDate.parse(subscription.paymentDate).format(formatter)
+            }.getOrDefault(subscription.paymentDate)
+
+            SubscriptionCard(
+                subscription = subscription,
+                formattedDate = formattedDate,
+            )
+        }
+
+        if (isLoading) {
+            item(key = "loading") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator()
+
+                    Spacer(Modifier.width(12.dp))
+
+                    Text(
+                        text = stringResource(R.string.network_loading),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (errorRes != null) {
+            item(key = "error") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(errorRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+
+                    Button(onClick = onLoadMore) {
+                        Text(
+                            text = stringResource(R.string.network_retry),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (hasMore && !isLoading && errorRes == null) {
+            item(key = "load-more") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Button(onClick = onLoadMore) {
+                        Text(
+                            text = stringResource(R.string.network_load_more),
+                        )
+                    }
+                }
             }
         }
     }
@@ -193,7 +230,7 @@ private fun ContentScreen(
 
 @Composable
 private fun SubscriptionCard(
-    subscription: DemoSubscription,
+    subscription: Subscription,
     formattedDate: String,
 ) {
     val glass = LocalFrostedColors.current
@@ -269,7 +306,7 @@ private fun SubscriptionCard(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(subscription.iconRes),
+                painter = painterResource(subscription.iconResource()),
                 contentDescription = null,
                 modifier = Modifier.size(25.dp),
                 tint = glass.iconInk,
@@ -281,7 +318,7 @@ private fun SubscriptionCard(
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
-                text = stringResource(subscription.nameRes),
+                text = subscription.name,
                 style = strongStyle,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -330,9 +367,69 @@ fun ContentFragment(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val subscriptions = remember {
+        mutableStateListOf<Subscription>()
+    }
+    val nextOffset = remember {
+        mutableStateOf<Int?>(0)
+    }
+    val isLoading = remember {
+        mutableStateOf(false)
+    }
+    val errorRes = remember {
+        mutableStateOf<Int?>(null)
+    }
+    val scope = rememberCoroutineScope()
+
+    suspend fun loadNextPage() {
+        if (isLoading.value || nextOffset.value == null) return
+
+        val currentOffset = nextOffset.value ?: return
+        isLoading.value = true
+        errorRes.value = null
+
+        try {
+            val page = SubscriptionService.getSubscriptions(
+                offset = currentOffset,
+            )
+
+            val knownIds = subscriptions.mapTo(mutableSetOf()) {
+                it.id
+            }
+
+            subscriptions.addAll(
+                page.items.filter {
+                    knownIds.add(it.id)
+                },
+            )
+
+            nextOffset.value = page.nextOffset
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: IOException) {
+            errorRes.value = R.string.network_error
+        } catch (error: Exception) {
+            errorRes.value = R.string.network_load_error
+        } finally {
+            isLoading.value = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadNextPage()
+    }
+
     ContentScreen(
-        subscriptions = demoSubscriptions,
+        subscriptions = subscriptions,
         onSettingsClick = onSettingsClick,
+        isLoading = isLoading.value,
+        errorRes = errorRes.value,
+        hasMore = nextOffset.value != null,
+        onLoadMore = {
+            scope.launch {
+                loadNextPage()
+            }
+        },
         modifier = modifier,
     )
 }
@@ -357,10 +454,38 @@ fun ContentFragment(
 )
 @Composable
 private fun ContentPreview() {
+    val previewSubscriptions = listOf(
+        Subscription(
+            1, "Музыка", "399 ₽", BillingPeriod.MONTHLY,
+            "2026-11-05", "music",
+        ),
+        Subscription(
+            2, "Рабочие заметки", "8 $", BillingPeriod.MONTHLY,
+            "2026-11-09", "work",
+        ),
+        Subscription(
+            3, "Облако", "249 ₽", BillingPeriod.MONTHLY,
+            "2026-11-12", "cloud",
+        ),
+        Subscription(
+            4, "Задачи", "5 $", BillingPeriod.MONTHLY,
+            "2026-11-15", "work",
+        ),
+        Subscription(
+            5, "Видео", "399 ₽", BillingPeriod.MONTHLY,
+            "2026-11-16", "video",
+        ),
+    )
+
     SubTrackTheme {
         ScreenFrame { modifier ->
-            ContentFragment(
+            ContentScreen(
+                subscriptions = previewSubscriptions,
                 onSettingsClick = {},
+                isLoading = false,
+                errorRes = null,
+                hasMore = true,
+                onLoadMore = {},
                 modifier = modifier,
             )
         }
@@ -379,6 +504,10 @@ private fun EmptyContentPreview() {
             ContentScreen(
                 subscriptions = emptyList(),
                 onSettingsClick = {},
+                isLoading = false,
+                errorRes = null,
+                hasMore = false,
+                onLoadMore = {},
                 modifier = modifier,
             )
         }
