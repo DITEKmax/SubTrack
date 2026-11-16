@@ -72,4 +72,19 @@
     <string name="sub_hosting">Хостинг</string>
     <string name="sub_mobile">Мобильная связь</string>
     <string name="sub_editor">Редактор</string>
+
+    <string name="export_info_error">Не удалось прочитать сведения о файле</string>
+    <string name="export_file_missing">Файл подписок отсутствует</string>
+    <string name="export_info_unknown">Не указано</string>
+    <string name="export_file_details">Файл: %1$s\nПапка: %2$s\nРазмер: %3$s\nДобавлен: %4$s</string>
+
+    <string name="export_backup_available">Внутренняя копия есть</string>
+    <string name="export_backup_missing">Внутренней копии нет</string>
+    <string name="export_delete_file">Удалить файл</string>
+    <string name="export_delete_error">Не удалось удалить файл подписок</string>
+
+    <string name="export_restore_file">Восстановить файл</string>
+    <string name="export_restore_error">Не удалось завершить восстановление файла подписок</string>
+
+
 </resources>

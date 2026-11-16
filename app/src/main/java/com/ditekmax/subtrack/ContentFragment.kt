@@ -1,6 +1,7 @@
 package com.ditekmax.subtrack
 
 import android.content.res.Configuration
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.ditekmax.subtrack.model.BillingPeriod
 import com.ditekmax.subtrack.model.Subscription
 import com.ditekmax.subtrack.network.SubscriptionService
+import com.ditekmax.subtrack.storage.SubscriptionExport
 import com.ditekmax.subtrack.ui.theme.LocalFrostedColors
 import com.ditekmax.subtrack.ui.theme.SubTrackTheme
 import java.io.IOException
@@ -76,6 +79,7 @@ private fun ContentScreen(
     hasMore: Boolean,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
+    showingSavedData: Boolean = false,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) {
@@ -118,9 +122,45 @@ private fun ContentScreen(
             }
         }
 
+        if (showingSavedData) {
+            item(key = "saved-data") {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.subscriptions_saved_data),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+
+                    if (errorRes != null) {
+                        Text(
+                            text = stringResource(errorRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Button(
+                        enabled = !isLoading,
+                        onClick = onLoadMore,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (isLoading) R.string.network_loading
+                                else R.string.network_retry,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
         if (
             subscriptions.isEmpty() &&
             !isLoading &&
+            !hasMore &&
             errorRes == null
         ) {
             item(key = "empty") {
@@ -163,7 +203,7 @@ private fun ContentScreen(
             )
         }
 
-        if (isLoading) {
+        if (isLoading && !showingSavedData) {
             item(key = "loading") {
                 Row(
                     modifier = Modifier
@@ -185,7 +225,7 @@ private fun ContentScreen(
             }
         }
 
-        if (errorRes != null) {
+        if (errorRes != null && !showingSavedData) {
             item(key = "error") {
                 Column(
                     modifier = Modifier
@@ -259,8 +299,7 @@ private fun SubscriptionCard(
             .drawWithCache {
                 val direction = Offset(0.5f, 0.8660254f)
                 val halfLength = (
-                        size.width * direction.x +
-                                size.height * direction.y
+                        size.width * direction.x + size.height * direction.y
                         ) / 2f
                 val gradientCenter = Offset(
                     size.width / 2f,
@@ -379,12 +418,25 @@ fun ContentFragment(
     val errorRes = remember {
         mutableStateOf<Int?>(null)
     }
+    val showingSavedData = remember {
+        mutableStateOf(false)
+    }
     val scope = rememberCoroutineScope()
 
-    suspend fun loadNextPage() {
-        if (isLoading.value || nextOffset.value == null) return
+    val appContext = LocalContext.current.applicationContext
+    val subscriptionExport = remember(appContext) {
+        SubscriptionExport(appContext)
+    }
 
-        val currentOffset = nextOffset.value ?: return
+    suspend fun loadNextPage() {
+        if (isLoading.value) return
+
+        val currentOffset = if (showingSavedData.value) {
+            0
+        } else {
+            nextOffset.value ?: return
+        }
+
         isLoading.value = true
         errorRes.value = null
 
@@ -393,23 +445,36 @@ fun ContentFragment(
                 offset = currentOffset,
             )
 
-            val knownIds = subscriptions.mapTo(mutableSetOf()) {
-                it.id
+            if (currentOffset == 0) {
+                subscriptions.clear()
             }
 
+            val knownIds = subscriptions.mapTo(mutableSetOf()) { it.id }
+
             subscriptions.addAll(
-                page.items.filter {
-                    knownIds.add(it.id)
-                },
+                page.items.filter { knownIds.add(it.id) },
             )
 
             nextOffset.value = page.nextOffset
+            showingSavedData.value = false
         } catch (error: CancellationException) {
             throw error
-        } catch (error: IOException) {
-            errorRes.value = R.string.network_error
         } catch (error: Exception) {
-            errorRes.value = R.string.network_load_error
+            if (subscriptions.isEmpty()) {
+                val saved = subscriptionExport.readSavedSubscriptions()
+                    .distinctBy { it.id }
+
+                if (saved.isNotEmpty()) {
+                    subscriptions.addAll(saved)
+                    showingSavedData.value = true
+                }
+            }
+
+            errorRes.value = if (error is IOException) {
+                R.string.network_error
+            } else {
+                R.string.network_load_error
+            }
         } finally {
             isLoading.value = false
         }
@@ -419,21 +484,38 @@ fun ContentFragment(
         loadNextPage()
     }
 
+    val allPagesLoaded = !showingSavedData.value &&
+            nextOffset.value == null &&
+            subscriptions.isNotEmpty()
+
+    LaunchedEffect(allPagesLoaded) {
+        if (allPagesLoaded) {
+            try {
+                subscriptionExport.createIfMissing(subscriptions.toList())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("SubTrackExport", "Could not export subscriptions", error)
+            }
+        }
+    }
+
     ContentScreen(
         subscriptions = subscriptions,
         onSettingsClick = onSettingsClick,
         isLoading = isLoading.value,
         errorRes = errorRes.value,
-        hasMore = nextOffset.value != null,
+        hasMore = !showingSavedData.value && nextOffset.value != null,
         onLoadMore = {
             scope.launch {
                 loadNextPage()
             }
         },
         modifier = modifier,
+        showingSavedData = showingSavedData.value,
     )
 }
-
+/*
 @Preview(
     name = "Подписки — светлая тема",
     uiMode = Configuration.UI_MODE_NIGHT_NO,
@@ -513,3 +595,5 @@ private fun EmptyContentPreview() {
         }
     }
 }
+
+ */

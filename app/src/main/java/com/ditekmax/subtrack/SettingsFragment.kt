@@ -143,25 +143,13 @@ fun SettingsFragment(
         }
 
         Column(
-            modifier = Modifier.padding(bottom = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SectionTitle(R.string.backup)
-
-            listOf(
-                R.string.backup_create,
-                R.string.backup_restore,
-                R.string.backup_delete,
-            ).forEach { labelRes ->
-                TextButton(
-                    onClick = {},
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(labelRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
+            SubscriptionFileDetails()
         }
     }
 
@@ -319,7 +307,7 @@ private fun <T : Enum<T>> ChoiceDialog(
                                 role = Role.RadioButton,
                                 onClick = { onSelect(option) },
                             )
-                            .heightIn(min = 50.dp)
+                            .heightIn(min = 49.dp)
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -353,7 +341,7 @@ private fun <T : Enum<T>> ChoiceDialog(
         },
     )
 }
-
+/*
 @Preview(
     name = "Настройки — светлая тема",
     uiMode = Configuration.UI_MODE_NIGHT_NO,
@@ -384,3 +372,5 @@ private fun SettingsPreview() {
         }
     }
 }
+
+ */

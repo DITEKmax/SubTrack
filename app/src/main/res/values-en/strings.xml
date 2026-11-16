@@ -72,4 +72,17 @@
     <string name="sub_hosting">Hosting</string>
     <string name="sub_mobile">Mobile plan</string>
     <string name="sub_editor">Editor</string>
+
+    <string name="export_info_error">Unable to read file details</string>
+    <string name="export_file_missing">No subscriptions file</string>
+    <string name="export_info_unknown">Unknown</string>
+    <string name="export_file_details">File: %1$s\nFolder: %2$s\nSize: %3$s\nAdded: %4$s</string>
+
+    <string name="export_backup_available">Internal backup available</string>
+    <string name="export_backup_missing">No internal backup</string>
+    <string name="export_delete_file">Delete file</string>
+    <string name="export_delete_error">Unable to delete the subscriptions file</string>
+
+    <string name="export_restore_file">Restore file</string>
+    <string name="export_restore_error">Unable to complete restoration of the subscriptions file</string>
 </resources>

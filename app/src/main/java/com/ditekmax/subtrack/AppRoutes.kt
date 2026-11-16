@@ -7,14 +7,6 @@ import kotlinx.serialization.Serializable
 sealed interface AppRoutes : NavKey {
 
     @Serializable
-    data class Start(
-        val profile: UserProfile? = null,
-    ) : AppRoutes
-
-    @Serializable
-    data object Registration : AppRoutes
-
-    @Serializable
     data class Content(
         val profile: UserProfile,
     ) : AppRoutes
