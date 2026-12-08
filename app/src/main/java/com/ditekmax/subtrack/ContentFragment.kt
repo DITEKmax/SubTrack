@@ -1,6 +1,5 @@
 package com.ditekmax.subtrack
 
-import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,9 +14,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,21 +35,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ditekmax.subtrack.model.BillingPeriod
 import com.ditekmax.subtrack.model.Subscription
-import com.ditekmax.subtrack.network.SubscriptionService
+import com.ditekmax.subtrack.storage.SubscriptionDatabase
 import com.ditekmax.subtrack.storage.SubscriptionExport
+import com.ditekmax.subtrack.storage.SubscriptionRepository
 import com.ditekmax.subtrack.ui.theme.LocalFrostedColors
-import com.ditekmax.subtrack.ui.theme.SubTrackTheme
 import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val BillingPeriod.labelRes: Int
@@ -77,9 +77,10 @@ private fun ContentScreen(
     isLoading: Boolean,
     errorRes: Int?,
     hasMore: Boolean,
+    onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    showingSavedData: Boolean = false,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) {
@@ -122,37 +123,18 @@ private fun ContentScreen(
             }
         }
 
-        if (showingSavedData) {
-            item(key = "saved-data") {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+        item(key = "refresh") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    enabled = !isLoading,
+                    onClick = onRefresh,
                 ) {
                     Text(
-                        text = stringResource(R.string.subscriptions_saved_data),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        text = stringResource(R.string.network_refresh),
                     )
-
-                    if (errorRes != null) {
-                        Text(
-                            text = stringResource(errorRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Button(
-                        enabled = !isLoading,
-                        onClick = onLoadMore,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (isLoading) R.string.network_loading
-                                else R.string.network_retry,
-                            ),
-                        )
-                    }
                 }
             }
         }
@@ -160,7 +142,6 @@ private fun ContentScreen(
         if (
             subscriptions.isEmpty() &&
             !isLoading &&
-            !hasMore &&
             errorRes == null
         ) {
             item(key = "empty") {
@@ -203,7 +184,7 @@ private fun ContentScreen(
             )
         }
 
-        if (isLoading && !showingSavedData) {
+        if (isLoading) {
             item(key = "loading") {
                 Row(
                     modifier = Modifier
@@ -225,7 +206,7 @@ private fun ContentScreen(
             }
         }
 
-        if (errorRes != null && !showingSavedData) {
+        if (errorRes != null) {
             item(key = "error") {
                 Column(
                     modifier = Modifier
@@ -234,13 +215,26 @@ private fun ContentScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (subscriptions.isNotEmpty()) {
+                        Text(
+                            text = stringResource(
+                                R.string.subscriptions_saved_data,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+
                     Text(
                         text = stringResource(errorRes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
 
-                    Button(onClick = onLoadMore) {
+                    Button(
+                        enabled = !isLoading,
+                        onClick = onRetry,
+                    ) {
                         Text(
                             text = stringResource(R.string.network_retry),
                         )
@@ -406,115 +400,162 @@ fun ContentFragment(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val subscriptions = remember {
-        mutableStateListOf<Subscription>()
+    val appContext = LocalContext.current.applicationContext
+
+    val repository = remember(appContext) {
+        SubscriptionRepository(
+            SubscriptionDatabase.getInstance(appContext).subscriptionDao(),
+        )
     }
+
+    val subscriptions = repository.subscriptions.collectAsStateWithLifecycle(
+        initialValue = emptyList(),
+    ).value
+
     val nextOffset = remember {
         mutableStateOf<Int?>(0)
     }
     val isLoading = remember {
         mutableStateOf(false)
     }
+    val isInitializing = remember {
+        mutableStateOf(true)
+    }
     val errorRes = remember {
         mutableStateOf<Int?>(null)
     }
-    val showingSavedData = remember {
-        mutableStateOf(false)
+    val retryOffset = remember {
+        mutableStateOf<Int?>(null)
     }
     val scope = rememberCoroutineScope()
 
-    val appContext = LocalContext.current.applicationContext
     val subscriptionExport = remember(appContext) {
         SubscriptionExport(appContext)
     }
 
-    suspend fun loadNextPage() {
+    suspend fun loadPage(offset: Int) {
         if (isLoading.value) return
-
-        val currentOffset = if (showingSavedData.value) {
-            0
-        } else {
-            nextOffset.value ?: return
-        }
 
         isLoading.value = true
         errorRes.value = null
+        retryOffset.value = offset
 
         try {
-            val page = SubscriptionService.getSubscriptions(
-                offset = currentOffset,
-            )
+            val loadedNextOffset = repository.loadPage(offset)
 
-            if (currentOffset == 0) {
-                subscriptions.clear()
+            nextOffset.value = loadedNextOffset
+            retryOffset.value = null
+
+            if (loadedNextOffset == null) {
+                try {
+                    val snapshot = repository.subscriptions.first()
+                    subscriptionExport.createIfMissing(snapshot)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.e(
+                        "SubTrackExport",
+                        "Could not export subscriptions",
+                        error,
+                    )
+                }
             }
-
-            val knownIds = subscriptions.mapTo(mutableSetOf()) { it.id }
-
-            subscriptions.addAll(
-                page.items.filter { knownIds.add(it.id) },
-            )
-
-            nextOffset.value = page.nextOffset
-            showingSavedData.value = false
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            if (subscriptions.isEmpty()) {
-                val saved = subscriptionExport.readSavedSubscriptions()
-                    .distinctBy { it.id }
-
-                if (saved.isNotEmpty()) {
-                    subscriptions.addAll(saved)
-                    showingSavedData.value = true
-                }
-            }
+            Log.w(
+                "SubTrackNetwork",
+                "Could not load subscriptions",
+                error,
+            )
 
             errorRes.value = if (error is IOException) {
                 R.string.network_error
             } else {
                 R.string.network_load_error
             }
+
+            try {
+                val cachedSubscriptions = repository.subscriptions.first()
+
+                if (cachedSubscriptions.isEmpty()) {
+                    val saved = subscriptionExport.readSavedSubscriptions()
+                        .distinctBy { it.id }
+
+                    if (saved.isNotEmpty()) {
+                        repository.saveAll(saved)
+                        nextOffset.value = saved.size
+                    }
+                }
+            } catch (fallbackError: CancellationException) {
+                throw fallbackError
+            } catch (fallbackError: Exception) {
+                Log.w(
+                    "SubTrackExport",
+                    "Could not restore saved subscriptions to Room",
+                    fallbackError,
+                )
+            }
         } finally {
             isLoading.value = false
         }
     }
 
-    LaunchedEffect(Unit) {
-        loadNextPage()
-    }
+    LaunchedEffect(repository) {
+        try {
+            val cachedSubscriptions = repository.subscriptions.first()
+            nextOffset.value = cachedSubscriptions.size
 
-    val allPagesLoaded = !showingSavedData.value &&
-            nextOffset.value == null &&
-            subscriptions.isNotEmpty()
-
-    LaunchedEffect(allPagesLoaded) {
-        if (allPagesLoaded) {
-            try {
-                subscriptionExport.createIfMissing(subscriptions.toList())
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.e("SubTrackExport", "Could not export subscriptions", error)
+            if (cachedSubscriptions.isEmpty()) {
+                loadPage(0)
             }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(
+                "SubTrackRoom",
+                "Could not read subscriptions from Room",
+                error,
+            )
+
+            retryOffset.value = 0
+            errorRes.value = R.string.network_load_error
+        } finally {
+            isInitializing.value = false
         }
     }
+
+    val busy = isInitializing.value || isLoading.value
 
     ContentScreen(
         subscriptions = subscriptions,
         onSettingsClick = onSettingsClick,
-        isLoading = isLoading.value,
+        isLoading = busy,
         errorRes = errorRes.value,
-        hasMore = !showingSavedData.value && nextOffset.value != null,
+        hasMore = nextOffset.value != null,
+        onRefresh = {
+            scope.launch {
+                loadPage(0)
+            }
+        },
         onLoadMore = {
             scope.launch {
-                loadNextPage()
+                nextOffset.value?.let { offset ->
+                    loadPage(offset)
+                }
+            }
+        },
+        onRetry = {
+            scope.launch {
+                retryOffset.value?.let { offset ->
+                    loadPage(offset)
+                }
             }
         },
         modifier = modifier,
-        showingSavedData = showingSavedData.value,
     )
 }
+
 /*
 @Preview(
     name = "Подписки — светлая тема",
@@ -567,7 +608,9 @@ private fun ContentPreview() {
                 isLoading = false,
                 errorRes = null,
                 hasMore = true,
+                onRefresh = {},
                 onLoadMore = {},
+                onRetry = {},
                 modifier = modifier,
             )
         }
@@ -589,11 +632,13 @@ private fun EmptyContentPreview() {
                 isLoading = false,
                 errorRes = null,
                 hasMore = false,
+                onRefresh = {},
                 onLoadMore = {},
+                onRetry = {},
                 modifier = modifier,
             )
         }
     }
 }
 
- */
+*/

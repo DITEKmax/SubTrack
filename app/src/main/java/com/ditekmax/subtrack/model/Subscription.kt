@@ -1,10 +1,16 @@
 package com.ditekmax.subtrack.model
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
+@Entity(tableName = "subscriptions")
 @Serializable
 data class Subscription(
+
+    @PrimaryKey
     val id: Int,
+
     val name: String,
     val price: String,
     val period: BillingPeriod,
