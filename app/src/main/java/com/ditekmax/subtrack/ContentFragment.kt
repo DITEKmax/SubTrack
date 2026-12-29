@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +72,7 @@ private fun Subscription.iconResource(): Int =
     }
 
 @Composable
-private fun ContentScreen(
+fun ContentScreen(
     subscriptions: List<Subscription>,
     onSettingsClick: () -> Unit,
     isLoading: Boolean,
@@ -88,7 +89,9 @@ private fun ContentScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("content-screen"),
         contentPadding = PaddingValues(
             start = 21.dp,
             top = 8.dp,
@@ -111,7 +114,10 @@ private fun ContentScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
 
-                IconButton(onClick = onSettingsClick) {
+                IconButton(
+                    modifier = Modifier.testTag("content-settings"),
+                    onClick = onSettingsClick,
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_profile),
                         contentDescription = stringResource(
@@ -129,6 +135,7 @@ private fun ContentScreen(
                 horizontalArrangement = Arrangement.End,
             ) {
                 TextButton(
+                    modifier = Modifier.testTag("content-refresh"),
                     enabled = !isLoading,
                     onClick = onRefresh,
                 ) {
@@ -163,6 +170,7 @@ private fun ContentScreen(
 
                     Text(
                         text = stringResource(R.string.empty_subscriptions),
+                        modifier = Modifier.testTag("content-empty"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -193,7 +201,9 @@ private fun ContentScreen(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        modifier = Modifier.testTag("content-loading"),
+                    )
 
                     Spacer(Modifier.width(12.dp))
 
@@ -220,6 +230,7 @@ private fun ContentScreen(
                             text = stringResource(
                                 R.string.subscriptions_saved_data,
                             ),
+                            modifier = Modifier.testTag("content-saved"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -227,11 +238,13 @@ private fun ContentScreen(
 
                     Text(
                         text = stringResource(errorRes),
+                        modifier = Modifier.testTag("content-error"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
 
                     Button(
+                        modifier = Modifier.testTag("content-retry"),
                         enabled = !isLoading,
                         onClick = onRetry,
                     ) {
@@ -251,7 +264,10 @@ private fun ContentScreen(
                         .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Button(onClick = onLoadMore) {
+                    Button(
+                        modifier = Modifier.testTag("content-load-more"),
+                        onClick = onLoadMore,
+                    ) {
                         Text(
                             text = stringResource(R.string.network_load_more),
                         )
@@ -320,7 +336,8 @@ private fun SubscriptionCard(
                 ),
             )
             .border(1.dp, glass.border, shape)
-            .padding(12.dp),
+            .padding(12.dp)
+            .testTag("subscription-${subscription.id}"),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

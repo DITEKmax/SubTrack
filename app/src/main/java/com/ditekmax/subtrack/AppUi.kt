@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,7 @@ fun AuthScreen(
     modifier: Modifier = Modifier,
 ) {
     val registration = mode == AuthMode.REGISTER
+    val tagPrefix = if (registration) "registration" else "start"
 
     var name by rememberSaveable {
         mutableStateOf("")
@@ -135,7 +137,8 @@ fun AuthScreen(
         modifier = modifier
             .fillMaxSize()
             .imePadding()
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = 22.dp)
+            .testTag("$tagPrefix-screen"),
     ) {
         Column(
             modifier = Modifier
@@ -176,7 +179,9 @@ fun AuthScreen(
                         R.string.welcome_back,
                         profile.name,
                     ),
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier
+                        .padding(top = 12.dp)
+                        .testTag("start-greeting"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -196,6 +201,7 @@ fun AuthScreen(
                             onEdit()
                         },
                         labelRes = R.string.name,
+                        fieldTag = "registration-name",
                         errorRes = if (showValidation) {
                             nameError
                         } else {
@@ -212,6 +218,7 @@ fun AuthScreen(
                         onEdit()
                     },
                     labelRes = R.string.email,
+                    fieldTag = "$tagPrefix-email",
                     hintRes = R.string.email_hint,
                     errorRes = if (showValidation) {
                         emailError
@@ -228,6 +235,7 @@ fun AuthScreen(
                         onEdit()
                     },
                     labelRes = R.string.password,
+                    fieldTag = "$tagPrefix-password",
                     hintRes = if (registration) {
                         R.string.password_hint
                     } else {
@@ -279,7 +287,8 @@ fun AuthScreen(
                     text = stringResource(errorRes),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 12.dp)
+                        .testTag("$tagPrefix-error"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -290,7 +299,8 @@ fun AuthScreen(
             onClick = ::submit,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp),
+                .heightIn(min = 52.dp)
+                .testTag("$tagPrefix-submit"),
             shape = RoundedCornerShape(26.dp),
         ) {
             Text(
@@ -313,7 +323,10 @@ fun AuthScreen(
             onClick = onSecondary,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .testTag(
+                    if (registration) "registration-back" else "start-register",
+                ),
             shape = RoundedCornerShape(26.dp),
         ) {
             Text(
@@ -339,6 +352,7 @@ private fun AuthField(
     value: String,
     onValueChange: (String) -> Unit,
     labelRes: Int,
+    fieldTag: String,
     keyboardType: KeyboardType,
     hintRes: Int? = null,
     errorRes: Int? = null,
@@ -366,7 +380,8 @@ private fun AuthField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp),
+                .heightIn(min = 52.dp)
+                .testTag(fieldTag),
             singleLine = true,
             isError = errorRes != null,
             shape = RoundedCornerShape(26.dp),
@@ -410,6 +425,7 @@ private fun AuthField(
         if (errorRes != null) {
             Text(
                 text = stringResource(errorRes),
+                modifier = Modifier.testTag("$fieldTag-error"),
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = 11.sp,
                     lineHeight = 16.sp,

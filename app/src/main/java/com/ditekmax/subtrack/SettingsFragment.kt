@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +40,7 @@ fun SettingsFragment(
     onTextScaleSelected: (TextScale) -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
     modifier: Modifier = Modifier,
+    backupContent: @Composable () -> Unit = { SubscriptionFileDetails() },
 ) {
     var openedSetting by remember {
         mutableStateOf<OpenSetting?>(null)
@@ -48,13 +50,17 @@ fun SettingsFragment(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 21.dp, vertical = 12.dp),
+            .padding(horizontal = 21.dp, vertical = 12.dp)
+            .testTag("settings-screen"),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBackClick) {
+            IconButton(
+                modifier = Modifier.testTag("settings-back"),
+                onClick = onBackClick,
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_left),
                     contentDescription = stringResource(
@@ -121,21 +127,25 @@ fun SettingsFragment(
             SectionTitle(R.string.appearance)
 
             SettingRow(
+                rowTag = "settings-theme",
                 titleRes = R.string.theme,
                 valueRes = settings.themeMode.labelRes,
                 onClick = { openedSetting = OpenSetting.THEME },
             )
             SettingRow(
+                rowTag = "settings-accent",
                 titleRes = R.string.accent,
                 valueRes = settings.accentMode.labelRes,
                 onClick = { openedSetting = OpenSetting.ACCENT },
             )
             SettingRow(
+                rowTag = "settings-text",
                 titleRes = R.string.text_size,
                 valueRes = settings.textScale.labelRes,
                 onClick = { openedSetting = OpenSetting.TEXT },
             )
             SettingRow(
+                rowTag = "settings-language",
                 titleRes = R.string.language,
                 valueRes = settings.language.labelRes,
                 onClick = { openedSetting = OpenSetting.LANGUAGE },
@@ -149,13 +159,14 @@ fun SettingsFragment(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SectionTitle(R.string.backup)
-            SubscriptionFileDetails()
+            backupContent()
         }
     }
 
     when (openedSetting) {
         OpenSetting.THEME -> ChoiceDialog(
             titleRes = R.string.theme,
+            tagPrefix = "settings-theme",
             options = ThemeMode.entries.toList(),
             selected = settings.themeMode,
             labelRes = { it.labelRes },
@@ -168,6 +179,7 @@ fun SettingsFragment(
 
         OpenSetting.ACCENT -> ChoiceDialog(
             titleRes = R.string.accent,
+            tagPrefix = "settings-accent",
             options = AccentMode.entries.toList(),
             selected = settings.accentMode,
             labelRes = { it.labelRes },
@@ -180,6 +192,7 @@ fun SettingsFragment(
 
         OpenSetting.TEXT -> ChoiceDialog(
             titleRes = R.string.text_size,
+            tagPrefix = "settings-text",
             options = TextScale.entries.toList(),
             selected = settings.textScale,
             labelRes = { it.labelRes },
@@ -192,6 +205,7 @@ fun SettingsFragment(
 
         OpenSetting.LANGUAGE -> ChoiceDialog(
             titleRes = R.string.language,
+            tagPrefix = "settings-language",
             options = AppLanguage.entries.toList(),
             selected = settings.language,
             labelRes = { it.labelRes },
@@ -223,6 +237,7 @@ private fun SectionTitle(
 
 @Composable
 private fun SettingRow(
+    rowTag: String,
     titleRes: Int,
     valueRes: Int,
     onClick: () -> Unit,
@@ -236,7 +251,8 @@ private fun SettingRow(
                     onClick = onClick,
                 )
                 .heightIn(min = 49.dp)
-                .padding(vertical = 13.dp),
+                .padding(vertical = 13.dp)
+                .testTag(rowTag),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -275,6 +291,7 @@ private fun SettingRow(
 @Composable
 private fun <T : Enum<T>> ChoiceDialog(
     titleRes: Int,
+    tagPrefix: String,
     options: List<T>,
     selected: T,
     labelRes: (T) -> Int,
@@ -308,7 +325,8 @@ private fun <T : Enum<T>> ChoiceDialog(
                                 onClick = { onSelect(option) },
                             )
                             .heightIn(min = 49.dp)
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 8.dp)
+                            .testTag("$tagPrefix-${option.name}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -332,7 +350,10 @@ private fun <T : Enum<T>> ChoiceDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                modifier = Modifier.testTag("settings-dialog-cancel"),
+                onClick = onDismiss,
+            ) {
                 Text(
                     text = stringResource(R.string.cancel),
                     style = MaterialTheme.typography.bodyMedium,
@@ -341,6 +362,7 @@ private fun <T : Enum<T>> ChoiceDialog(
         },
     )
 }
+
 /*
 @Preview(
     name = "Настройки — светлая тема",
@@ -373,4 +395,4 @@ private fun SettingsPreview() {
     }
 }
 
- */
+*/
